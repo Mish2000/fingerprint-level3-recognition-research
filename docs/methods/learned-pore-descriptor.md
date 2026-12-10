@@ -134,6 +134,8 @@ to Horn alignment, fine-tuning and weight decay. This documentation correction
   500 ppi) was withdrawn on 2026-10-10: our methods take native ≥1000 ppi input
   (D1). On 2026-10-18 Stage B replaced further method work with the system
   build in multimodal-biometric-system (H1).
+- The second method of our own, Dense CNN, followed on 2026-12-10 at native
+  1000 ppi (F7): [Part 2](dense-descriptor.md).
 
 ## Execution and approval
 

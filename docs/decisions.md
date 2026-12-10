@@ -429,3 +429,7 @@ follow measurements made in the system repository on the HiScan PRO and on SD302
   OpenCV SIFT, Pore SIFT and Pore CNN (its second training), and operational thresholds of both from
   the validation subjects' pairs (`python -m fpl3.dense.evaluate`).
 - **Naming** The second method is called Dense CNN everywhere, as the system names it.
+- **Results** (run on 2026-12-10) TAR at FAR 0.1 % on the test pairs, UxV / RxV / RxJ / QxJ: Dense CNN 100.0 /
+  99.6 / 99.6 / 96.9 %, the checked SIFT 99.9 / 96.5 / 97.3 / 94.3 %, Pore CNN (second training) 98.1 / 88.9 /
+  95.1 / 93.4 %. Operational thresholds from the validation subjects' pairs: Dense CNN 4 / 5 / 5 / 4, the checked
+  SIFT 9 / 8 / 9 / 9 (`runs/dense/eval/report.json`, SHA-256 2d12f382...; `docs/methods/dense-descriptor.md`).
