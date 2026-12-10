@@ -397,3 +397,35 @@ features and the label audit run now; the comparisons follow a report.
 - The notice is in the README only. A license file in the repository's root
   would be a change outside README.md and docs/, that is, a new research
   version; the code, the method, its data and every result are unchanged.
+
+## 2026-12-10: a checked SIFT baseline and Dense CNN
+
+Approved on 2026-12-10, together with the system's decision H74 that embeds the second method. Both
+follow measurements made in the system repository on the HiScan PRO and on SD302's stored features
+(its decision H70 and the diagnostics behind H71 to H74).
+
+- **F6** The checked SIFT, a baseline of our own (D2 binds only the existing algorithms): OpenCV
+  SIFT's keypoints and descriptors (from an image, only those inside the print: 16 px blocks whose
+  gray levels spread by more than 12; from the full and plain runs' stored features, every keypoint),
+  mutual nearest matches that pass the ratio test of 0.8, each keypoint used once, scored by the
+  inliers of one similarity transform found by RANSAC at 20 px, kept only at a scale of 0.8 to 1.25.
+  OpenCV SIFT itself stays as documented; the checked SIFT shows what its scoring rule costs, and it
+  aligns impressions for F7's training data. `src/fpl3/dense/geometry.py`.
+- **F7** Dense CNN, the research's second own method (D1: native 1000 ppi input, no reduction):
+  a learned description of 64 x 64 windows of the native image (1.6 mm, about three ridge periods)
+  at every point of an 8 px grid inside the print, each turned along its local ridges; a network of
+  L2-Net and HardNet's layout trained from scratch with HardNet's loss on places that correspond in
+  pairs of one finger's impressions (U, V, R, Q, J) of the 80 training subjects, aligned by F6, with
+  augmentation for what changes between sittings (a firmer or lighter press, dryness and moisture,
+  the skin's stretch, small turns and shifts, a covered part, a half turn); the checkpoint with the
+  lowest FPR95 on the 20 validation subjects' correspondences (R7). A comparison takes the probe's
+  points of a 16 px grid against all of the reference's: mutual nearest descriptors whose distance
+  is below 0.8 times that of the nearest reference point at least 24 px away, scored by the inliers
+  of one similarity transform as in F6. `src/fpl3/dense/`, `docs/methods/dense-descriptor.md`.
+- **R5** Every random choice of F6 and F7 comes from the master seed with its own purpose string;
+  OpenCV's own generator is seeded with a fixed value so that every count can be repeated.
+- **R7/E2** Both are scored on the evaluation pairs of UxV, RxV, RxJ and QxJ whose two subjects are
+  test subjects (C1) or validation subjects; TAR at FAR 1, 0.1 and 0.01 % on the test pairs beside
+  OpenCV SIFT, Pore SIFT and Pore CNN (its second training), and operational thresholds of both from
+  the validation subjects' pairs (`python -m fpl3.dense.evaluate`).
+- **Naming** The second method is called Dense CNN everywhere, as the system names it.
