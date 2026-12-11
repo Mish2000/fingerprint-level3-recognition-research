@@ -1,11 +1,13 @@
-"""Dense CNN's description of a print and its comparison (F7), in the fingerprint-level3-gpu environment.
+"""Dense CNN's description of a print and its comparison (F7, F8), in the fingerprint-level3-gpu environment.
 
 A print is described at every point of an 8 px grid inside it (16 px blocks whose gray levels spread by more than 12):
-each point's 64 x 64 window of the native 1000 ppi image, turned along the local ridges, goes through the network. A
-comparison takes the probe's points of the 16 px grid and all of the reference's points: mutual nearest descriptors
-whose distance is below RATIO times that of the nearest reference point at least 24 px away from the first (two
-neighbouring grid points look alike), then the inliers of one similarity transform as in the checked SIFT (RANSAC at 20
-px, scale 0.8 to 1.25). The score is the number of inliers.
+each point's window of the native 1000 ppi image, turned along the local ridges, goes through the network (64 x 64 in
+F7, 128 x 128 since F8; the side is read from the model's weights). A comparison takes the probe's points of the 16 px
+grid and all of the reference's points: mutual nearest descriptors whose distance is below RATIO times that of the
+nearest reference point at least 24 px away from the first (two neighbouring grid points look alike), then the inliers
+of one similarity transform as in the checked SIFT (RANSAC at 20 px, scale 0.8 to 1.25). The score is the number of
+inliers. Since a comparison reads no other point of the probe, a probe may be described at its 16 px grid points only
+(F8): the same scores for a quarter of the windows; such a template serves as a probe, never as a reference.
 
 The native template is the grid points and their descriptors (float16), as an NPZ (`template_bytes`).
 """
@@ -25,6 +27,7 @@ from .network import (
     ridge_orientation,
     sample,
     standardise,
+    window_of,
     windows,
 )
 
@@ -34,29 +37,35 @@ CHUNK = 2048
 
 
 class DenseMatcher:
-    def __init__(self, model: Path | str) -> None:
-        self.net = DenseDescriptor().to(DEVICE)
-        self.net.load_state_dict(torch.load(model, map_location=DEVICE, weights_only=True))
+    def __init__(self, model: Path | str, patch: int | None = None) -> None:
+        state = torch.load(model, map_location=DEVICE, weights_only=True)
+        patch = window_of(state) if patch is None else patch
+        self.patch, self.chunk = patch, CHUNK * 64 * 64 // max(patch, 64) ** 2  # the same memory for wider windows
+        self.net = DenseDescriptor(patch).to(DEVICE)
+        self.net.load_state_dict(state)
         self.net.eval()
 
     @torch.no_grad()
-    def describe(self, image: np.ndarray) -> dict:
-        """The grid points (x, y), which of them are on the 16 px grid, and their descriptors (on the GPU)."""
+    def describe(self, image: np.ndarray, probe: bool = False) -> dict:
+        """The grid points (x, y), which of them are on the 16 px grid, and their descriptors (on the GPU). As a probe
+        (F8), only the 16 px grid points, all that a comparison reads of a probe."""
         area = geometry.print_area(image)
         h, w = image.shape
         ys, xs = np.mgrid[STEP // 2:h:STEP, STEP // 2:w:STEP]
         xy = np.column_stack((xs.ravel(), ys.ravel())).astype(np.float32)
         xy = xy[geometry.in_area(area, xy)]
         coarse = ((xy[:, 0] - STEP // 2) % (2 * STEP) == 0) & ((xy[:, 1] - STEP // 2) % (2 * STEP) == 0)
+        if probe:
+            xy, coarse = xy[coarse], coarse[coarse]
         if len(xy) == 0:
             return {"xy": xy, "coarse": coarse, "desc": torch.zeros((0, 128), device=DEVICE, dtype=torch.half)}
         angle, _ = ridge_orientation(image, xy)
         out = []
-        for start in range(0, len(xy), CHUNK):
-            part = slice(start, start + CHUNK)
-            crops, centre = windows([image], np.zeros(len(xy[part]), int), xy[part])
+        for start in range(0, len(xy), self.chunk):
+            part = slice(start, start + self.chunk)
+            crops, centre = windows([image], np.zeros(len(xy[part]), int), xy[part], self.patch)
             patches = sample(torch.from_numpy(crops).to(DEVICE).float() / 255, torch.from_numpy(centre).to(DEVICE),
-                             torch.from_numpy(angle[part]).to(DEVICE))
+                             torch.from_numpy(angle[part]).to(DEVICE), patch=self.patch)
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=DEVICE.type == "cuda"):
                 out.append(self.net(standardise(patches)).float().half())
         return {"xy": xy, "coarse": coarse, "desc": torch.cat(out)}

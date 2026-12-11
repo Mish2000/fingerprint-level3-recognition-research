@@ -1,4 +1,4 @@
-"""Scores of the checked SIFT (F6) and of Dense CNN (F7) on the evaluation pairs.
+"""Scores of the checked SIFT (F6) and of Dense CNN (F7, F8) on the evaluation pairs.
 
 The pairs are those of the full run (UxV, RxV: runs/full/scores/opencv-sift.csv) and of the plain vs plain run (RxJ,
 QxJ: runs/plain/scores/opencv-sift.csv) whose two subjects are both test subjects (C1) or both validation subjects (the
@@ -12,6 +12,8 @@ pairs that fix thresholds for methods trained on the other development subjects,
 Run:
     python -m fpl3.dense.score checked-sift [--workers 14]
     python -m fpl3.dense.score dense-cnn            -> runs/dense/scores/ALGORITHM.csv
+    python -m fpl3.dense.score dense-cnn --model runs/dense-window/w128/model.pt --out runs/dense-window/w128
+        (another window side, F8: the model's side is read from its weights)
 """
 
 from __future__ import annotations
@@ -92,11 +94,12 @@ def score_checked(pairs: list[dict], workers: int) -> dict[str, tuple]:
     return results
 
 
-def score_dense(pairs: list[dict]) -> dict[str, tuple]:
+def score_dense(pairs: list[dict], model: Path = RUNS / "dense" / "model.pt",
+                patch: int | None = None) -> dict[str, tuple]:
     import cv2
 
     from .matcher import DenseMatcher
-    matcher = DenseMatcher(RUNS / "dense" / "model.pt")
+    matcher = DenseMatcher(model, patch)
     rows = {row["image_id"]: row for row in read_images()}
     root = dataset_root(load_toml("protocol.toml"))
     by_position: dict[str, list[dict]] = defaultdict(list)
@@ -123,12 +126,18 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("algorithm", choices=("checked-sift", "dense-cnn"))
     parser.add_argument("--workers", type=int, default=14)
+    parser.add_argument("--patch", type=int, default=None, help="Dense CNN's window side (default: the model's)")
+    parser.add_argument("--model", type=Path, default=RUNS / "dense" / "model.pt")
+    parser.add_argument("--out", type=Path, default=OUT, help="the folder of the scores' CSV")
     args = parser.parse_args(argv)
+    resolve = lambda path: path if path.is_absolute() else REPO_ROOT / path  # noqa: E731
     pairs = evaluation_pairs()
     print(f"{args.algorithm}: {len(pairs)} pairs", flush=True)
-    results = score_checked(pairs, args.workers) if args.algorithm == "checked-sift" else score_dense(pairs)
-    OUT.mkdir(parents=True, exist_ok=True)
-    path: Path = OUT / f"{args.algorithm}.csv"
+    results = (score_checked(pairs, args.workers) if args.algorithm == "checked-sift"
+               else score_dense(pairs, resolve(args.model), args.patch))
+    out = resolve(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    path: Path = out / f"{args.algorithm}.csv"
     with open(path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(FIELDS)

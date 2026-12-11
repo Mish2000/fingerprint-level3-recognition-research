@@ -1,4 +1,4 @@
-"""Evaluation of the checked SIFT (F6) and Dense CNN (F7) beside the existing methods, on the test pairs (C1, E2 to E4).
+"""Evaluation of the checked SIFT (F6) and Dense CNN (F7, F8) beside the existing methods, on the test pairs (C1, E2 to E4).
 
 For each scenario (UxV, RxV, RxJ, QxJ): TAR at FAR 1, 0.1 and 0.01 % from the test pairs' own scores with 95 %
 subject-bootstrap intervals (E2, E4), EER, Dense CNN's paired differences with every other method on the same
@@ -9,12 +9,17 @@ second training (runs/method/scores/learned-pore-repeat*.csv, the system's descr
 
 Run in the project environment, after `fpl3.dense.score`:
     python -m fpl3.dense.evaluate [--replicates 1000]       -> runs/dense/eval/report.json
+    python -m fpl3.dense.evaluate --dense runs/dense-window/w128/dense-cnn.csv \
+        --variant w64=runs/dense/scores/dense-cnn.csv --variant w32=runs/dense-window/w32/dense-cnn.csv \
+        --out runs/dense-window/eval
+        (F8: Dense CNN's window of 128 beside the others, each with its own thresholds from the validation subjects)
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+from pathlib import Path
 
 import numpy as np
 
@@ -50,7 +55,18 @@ def read(paths: tuple) -> dict[str, float]:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--replicates", type=int, default=1000)
+    parser.add_argument("--dense", type=Path, default=None,
+                        help="Dense CNN's own scores (default: F7's, runs/dense/scores/dense-cnn.csv)")
+    parser.add_argument("--variant", action="append", default=[], help="NAME=CSV: another Dense CNN's scores")
+    parser.add_argument("--out", type=Path, default=RUNS / "dense" / "eval")
     args = parser.parse_args(argv)
+    if args.dense is not None:
+        FILES["dense-cnn"] = (args.dense if args.dense.is_absolute() else REPO_ROOT / args.dense,)
+    for variant in args.variant:
+        name, _, path = variant.partition("=")
+        csv_path = Path(path) if Path(path).is_absolute() else REPO_ROOT / path
+        FILES[name], LABELS[name] = (csv_path,), name
+    fitted = (*FITTED, *(variant.partition("=")[0] for variant in args.variant))
     master_seed = load_toml("protocol.toml")["randomness"]["master_seed"]
     with open(FILES["dense-cnn"][0], newline="", encoding="utf-8") as f:
         pairs = list(csv.DictReader(f))
@@ -88,7 +104,7 @@ def main(argv: list[str] | None = None) -> None:
             entry = {"eer": {"value": v.eer(r), "ci": v.interval(boot[name]["eer"])},
                      "at_far": {f"{t * 100:g}%": {**point(r, t), "tar_ci": v.interval(boot[name][f"tar_at_{t!r}"])}
                                 for t in TARGETS}}
-            if name in FITTED:
+            if name in fitted:
                 entry["operational"] = {f"{t * 100:g}%": operational(score_set(name, fit), s, t) for t in TARGETS}
             result["methods"][name] = entry
         for other in FILES:
@@ -105,7 +121,7 @@ def main(argv: list[str] | None = None) -> None:
                   + (f"  | validation threshold {x['operational']['0.1%']['accept_if_score_above']:g}:"
                      f" TAR {100 * x['operational']['0.1%']['tar']:.1f}%, FAR {100 * x['operational']['0.1%']['far']:.3f}%"
                      if "operational" in x else ""), flush=True)
-    out = RUNS / "dense" / "eval"
+    out = args.out if args.out.is_absolute() else REPO_ROOT / args.out
     out.mkdir(parents=True, exist_ok=True)
     write_json(out / "report.json", report)
 
