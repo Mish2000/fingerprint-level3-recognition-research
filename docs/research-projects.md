@@ -23,8 +23,9 @@ Adding Pore CNN to the existing fusion improves TAR by **11.2 and
 15.0 percentage points**, respectively. These are the first training's results;
 a second training seed reached **99.2% / 93.9%** with the same three-method fusion.
 
-Dense CNN, the second method of our own (2026-12-10), describes 64 x 64 windows
-of the native image at every point of an 8 px grid inside the print, with a
+Dense CNN, the second method of our own (2026-12-10), describes 128 x 128 windows
+of the native image at every point of an 8 px grid inside the print (its window
+chosen among 32, 64 and 128 on the validation subjects, 2026-12-11), with a
 network trained on the 80 training subjects and augmentation for what changes
 between two sittings of a finger. Plain vs plain it reaches **99.6% / 96.9%**
 (RxJ / QxJ), against 97.3% / 94.3% for the checked SIFT, OpenCV SIFT's features

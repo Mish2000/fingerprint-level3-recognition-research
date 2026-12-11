@@ -34,8 +34,9 @@ Plain vs plain across two scanners (2026-10-19), TAR at FAR ≤ 0.1%: Pore CNN
 70.8% / 68.1% for OpenCV SIFT and 77.9% / 78.5% for Pore SIFT, on 226 / 423
 genuine and 29,628 / 34,623 impostor test pairs.
 
-Dense CNN, the second method of our own (2026-12-10), describes 64 x 64 windows
-of the native image at every point of an 8 px grid inside the print, with a
+Dense CNN, the second method of our own (2026-12-10), describes 128 x 128 windows
+of the native image at every point of an 8 px grid inside the print (its window
+chosen among 32, 64 and 128 on the validation subjects, 2026-12-11), with a
 network trained on the 80 training subjects and augmentation for what changes
 between two sittings of a finger. Plain vs plain it reaches **99.6% / 96.9%**
 (RxJ / QxJ), against 97.3% / 94.3% for the checked SIFT, OpenCV SIFT's features
@@ -60,7 +61,8 @@ scoring rule. Dense CNN is above the checked SIFT in every scenario, with paired
 - **Dense CNN and its baseline (2026-12-10):** 826,703 correspondences from 2,823
   pairs of the training subjects' impressions, aligned by the checked SIFT; a
   network trained from scratch with augmentation for press, dryness, stretch and
-  turns; both scored on the 219,740 test and validation pairs.
+  turns; both scored on the 219,740 test and validation pairs; windows of 32,
+  64 and 128 compared, 128 kept (2026-12-11).
 
 The descriptor follows Dahia & Pamplona Segundo's published architecture.
 The local contribution is its PyTorch implementation, SD302 training-data

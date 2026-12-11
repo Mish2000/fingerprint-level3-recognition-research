@@ -433,3 +433,29 @@ follow measurements made in the system repository on the HiScan PRO and on SD302
   99.6 / 99.6 / 96.9 %, the checked SIFT 99.9 / 96.5 / 97.3 / 94.3 %, Pore CNN (second training) 98.1 / 88.9 /
   95.1 / 93.4 %. Operational thresholds from the validation subjects' pairs: Dense CNN 4 / 5 / 5 / 4, the checked
   SIFT 9 / 8 / 9 / 9 (`runs/dense/eval/report.json`, SHA-256 2d12f382...; `docs/methods/dense-descriptor.md`).
+
+## 2026-12-11: Dense CNN's window
+
+Approved on 2026-12-11, together with the system's decision H77 that embeds the result.
+
+- **F8** Dense CNN's window side becomes a parameter, a power of two from 32 at native 1000 ppi
+  (D1): each doubling adds one stride-2 convolution of 128 filters, so that the last convolution
+  still sees 8 x 8 (32 has Pore CNN's six convolutions, 64 is F7's network unchanged, and a saved
+  network's side is read from its weights). Windows of 32, 64 and 128 were trained with F7's
+  recipe, seeds, batch of 512 and correspondences, and the side was chosen the way F7 chose its
+  checkpoint, on the validation subjects' correspondences (R7): 128 (top-1 94.7 %, FPR95 0.012 %
+  at step 18,000), against 89.0 % and 0.259 % for 64 and 68.4 % and 7.58 % for 32. From F8 on,
+  Dense CNN is the 128 window (`runs/dense-window/w128/model.pt`, SHA-256 19008a1b...); F7's 64
+  stays reproducible with its own commands. A probe may be described at the points of its 16 px
+  grid only, all that a comparison reads of it: a quarter of the windows and the same scores.
+  `src/fpl3/dense/`, `docs/methods/dense-descriptor.md`.
+- **Results** (run on 2026-12-11) TAR at FAR 0.1 % on the test pairs, UxV / RxV / RxJ / QxJ:
+  128 and 64 both 100.0 / 99.6 / 99.6 / 96.9 % (the paired 95 % intervals of their difference
+  contain 0 in all four), 32 99.6 / 95.2 / 95.1 / 95.0 % (below 128 in all four). EER of 128:
+  0.00 / 0.22 / 0.44 / 2.42 % (64: 0.00 / 0.35 / 0.44 / 2.58 %). Different-subject scores run
+  higher with 128 (its highest ordinary test impostor scores 26, against 9 with 64), so its
+  operational thresholds from the validation subjects' pairs are 13 / 10 / 10 / 11 (64: 4 / 5 /
+  5 / 4). A probe described at its 16 px grid scored as its whole grid in 3,600 of 3,600
+  comparisons of 60 R and 60 J test images. Training took 8, 27 and 99 minutes and scoring the
+  219,740 pairs 22, 37 and 75 minutes (32, 64, 128) on the RTX 5080
+  (`runs/dense-window/eval/report.json`, SHA-256 c3735155...; `docs/methods/dense-descriptor.md`).
